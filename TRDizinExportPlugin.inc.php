@@ -44,8 +44,65 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 */
 	function register($category, $path, $mainContextId = null) {
 		$success = parent::register($category, $path, $mainContextId);
+		$this->_refreshLocaleCache();
 		$this->addLocaleData();
 		return $success;
+	}
+
+	/**
+	 * English fallback for this plugin's own texts (OJS 3.3 shows ##key##
+	 * for a missing key): the English file goes FIRST — OJS searches the
+	 * registered files from the last one back, so the language's own file
+	 * wins and anything it lacks comes from English. Safe here because the
+	 * plugin's English file holds only plugins.importexport.trdizin.* keys.
+	 */
+	function getLocaleFilename($locale) {
+		$files = (array) parent::getLocaleFilename($locale);
+		$english = $this->getPluginPath() . '/locale/en_US/locale.po';
+		if ($locale !== 'en_US' && file_exists($english)) {
+			array_unshift($files, $english);
+		}
+		return $files;
+	}
+
+	/**
+	 * OJS 3.3 rebuilds its compiled copy of a locale file only when the .po
+	 * file is newer; package files carry the packaging time, so after a late
+	 * upgrade new keys would show as ##key##. When the size or time of this
+	 * plugin's own locale files changes, delete only their compiled copies.
+	 */
+	private function _refreshLocaleCache() {
+		$dir = $this->getPluginPath() . '/locale';
+		$files = array();
+		foreach ((array) @scandir($dir) as $locale) {
+			// The same path string OJS uses (Plugin::getLocaleFilename()), so the same cache name.
+			if ($locale !== '.' && $locale !== '..' && is_file("$dir/$locale/locale.po")) $files[] = "$dir/$locale/locale.po";
+		}
+		$signature = '';
+		foreach ($files as $file) $signature .= $file . ':' . filesize($file) . ':' . filemtime($file) . ';';
+		$signature = md5($signature);
+		import('lib.pkp.classes.cache.CacheManager');
+		$cacheDir = CacheManager::getFileCachePath();
+		$marker = $cacheDir . DIRECTORY_SEPARATOR . 'trdizin' . DIRECTORY_SEPARATOR . 'locale-files.txt';
+		if (@file_get_contents($marker) === $signature) return;
+		foreach ($files as $file) @unlink($cacheDir . DIRECTORY_SEPARATOR . 'fc-locale-' . md5($file) . '.php');
+		if (!is_dir(dirname($marker))) @mkdir(dirname($marker), 0775, true);
+		@file_put_contents($marker, $signature);
+	}
+
+	/**
+	 * Second check besides the Tools page policy: only a journal manager of
+	 * this journal or a site administrator may use the plugin's pages.
+	 * @param $request PKPRequest
+	 * @return boolean
+	 */
+	function _userMayExport($request) {
+		$context = $request->getContext();
+		$user = $request->getUser();
+		if (!$context || !$user) return false;
+		$roleDao = DAORegistry::getDAO('RoleDAO');
+		return $roleDao->userHasRole($context->getId(), $user->getId(), ROLE_ID_MANAGER)
+			|| $roleDao->userHasRole(CONTEXT_SITE, $user->getId(), ROLE_ID_SITE_ADMIN);
 	}
 
 	/**
@@ -64,6 +121,10 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 * @copydoc ImportExportPlugin::display()
 	 */
 	function display($args, $request) {
+		if (!$this->_userMayExport($request)) {
+			header('HTTP/1.1 403 Forbidden');
+			exit;
+		}
 		parent::display($args, $request);
 		$context = $request->getContext();
 		$templateMgr = TemplateManager::getManager($request);
@@ -130,7 +191,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 
 		$issueDao = DAORegistry::getDAO('IssueDAO');
 		$issue = $issueDao->getById($issueId, $context->getId());
-		if (!$issue) {
+		if (!$issue || !$issue->getPublished()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
@@ -148,6 +209,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			'abstract' => 0,
 			'keywords' => 0,
 			'pages' => 0,
+			'date' => 0,
 			'doi' => 0,
 			'orcid' => 0,
 			'affiliation' => 0,
@@ -165,6 +227,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			'abstract' => __('plugins.importexport.trdizin.preview.warningType.abstract'),
 			'keywords' => __('plugins.importexport.trdizin.preview.warningType.keywords'),
 			'pages' => __('plugins.importexport.trdizin.preview.warningType.pages'),
+			'date' => __('plugins.importexport.trdizin.preview.warningType.date'),
 			'doi' => __('plugins.importexport.trdizin.preview.warningType.doi'),
 			'orcid' => __('plugins.importexport.trdizin.preview.warningType.orcid'),
 			'affiliation' => __('plugins.importexport.trdizin.preview.warningType.affiliation'),
@@ -254,6 +317,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 				'abstract' => 0,
 				'keywords' => 0,
 				'pages' => 0,
+				'date' => 0,
 				'doi' => 0,
 				'orcid' => 0,
 				'affiliation' => 0,
@@ -285,6 +349,15 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			if (empty($startPage)) {
 				$warnings[] = __('plugins.importexport.trdizin.warning.pagesMissing');
 				$warningCounts['pages']++;
+			}
+
+			// Publication date (required by TRDizin's continuous publication model)
+			$rawDate = $publication->getData('datePublished') ?: $issue->getDatePublished();
+			$dateTs = $rawDate ? strtotime($rawDate) : false;
+			$publishDate = $dateTs ? date('Y-m-d', $dateTs) : '';
+			if (empty($publishDate)) {
+				$warnings[] = __('plugins.importexport.trdizin.warning.dateMissing');
+				$warningCounts['date']++;
 			}
 
 			// DOI
@@ -398,6 +471,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 				'languageId' => $languageId,
 				'startPage' => $startPage,
 				'endPage' => $endPage,
+				'publishDate' => $publishDate,
 				'doi' => $doi,
 				'pdfUrl' => $pdfUrl,
 				'articleUrl' => $articleUrl,
@@ -421,14 +495,15 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 */
 	function exportJson($request, $context) {
 		$issueId = (int) $request->getUserVar('issueId');
-		if (!$issueId) {
+		// The download comes only from the preview form (POST + CSRF token)
+		if (!$issueId || !$request->isPost() || !$request->checkCSRF()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
 
 		$issueDao = DAORegistry::getDAO('IssueDAO');
 		$issue = $issueDao->getById($issueId, $context->getId());
-		if (!$issue) {
+		if (!$issue || !$issue->getPublished()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
@@ -494,6 +569,9 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 * @copydoc Plugin::manage()
 	 */
 	function manage($args, $request) {
+		if (!$this->_userMayExport($request)) {
+			return new JSONMessage(false);
+		}
 		$user = $request->getUser();
 		$context = $request->getContext();
 		$notificationManager = new NotificationManager();
@@ -901,19 +979,26 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 
 		$issueDao = DAORegistry::getDAO('IssueDAO');
 		$issue = $issueDao->getById($issueId, $journal->getId());
-		if (!$issue) {
-			echo "Error: Issue not found with ID: {$issueId}\n";
+		if (!$issue || !$issue->getPublished()) {
+			echo "Error: Published issue not found with ID: {$issueId}\n";
 			return;
 		}
 
 		$sectionMapping = json_decode($this->getSetting($journal->getId(), 'sectionMapping') ?: '{}', true);
+		// The journal's default subject areas, as the preview page preselects them
+		$validSubjectIds = array_keys($this->getTRDizinSubjects());
+		$defaultSubjectIds = json_decode($this->getSetting($journal->getId(), 'defaultSubjectIds') ?: '[]', true);
+		$defaultSubjectIds = array_values(array_filter(
+			array_map('intval', is_array($defaultSubjectIds) ? $defaultSubjectIds : array()),
+			function($id) use ($validSubjectIds) { return in_array($id, $validSubjectIds); }
+		));
 		$request = Application::get()->getRequest();
 		$articlesData = $this->getArticlesDataForIssue($request, $journal, $issue, $sectionMapping);
 
 		$jsonOutput = array();
 		foreach ($articlesData as $articleData) {
-			// For CLI, use defaults (no user overrides)
-			$article = $this->buildArticleJson($articleData, array());
+			// For CLI: section mapping and default subjects, no per-article overrides
+			$article = $this->buildArticleJson($articleData, array('subjects' => $defaultSubjectIds));
 			$jsonOutput[] = $article;
 		}
 
@@ -939,6 +1024,9 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 		}
 		if (!empty($articleData['endPage'])) {
 			$article['endPage'] = (int) $articleData['endPage'];
+		}
+		if (!empty($articleData['publishDate'])) {
+			$article['publishDate'] = $articleData['publishDate'] . 'T00:00:00';
 		}
 		if (!empty($articleData['pdfUrl'])) {
 			$article['pdfFile'] = $articleData['pdfUrl'];

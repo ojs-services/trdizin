@@ -11,7 +11,21 @@
  *
  * @ingroup plugins_importexport_trdizin
  * @brief Wrapper for TRDizin JSON export plugin.
+ *
+ * This is the package for OJS 3.3. OJS 3.4 and later have namespaced core
+ * classes; there a placeholder loads instead, which says that the other
+ * package is needed.
  */
+
+/*
+ * OJS 3.4+ is recognised by PKP\core\PKPApplication, which it loads while
+ * booting, before any plugin; OJS 3.3 has no such class. The second argument
+ * false keeps class_exists() away from the autoloaders on OJS 3.3.
+ */
+if (class_exists('PKP\core\PKPApplication', false)) {
+	require_once __DIR__ . '/TRDizinWrongLine.php';
+	return new TRDizinExportPlugin();
+}
 
 require_once('TRDizinExportPlugin.inc.php');
 
