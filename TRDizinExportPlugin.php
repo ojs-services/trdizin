@@ -24,7 +24,9 @@ use PKP\core\PKPString;
 use PKP\db\DAORegistry;
 use PKP\facades\Locale;
 use PKP\notification\Notification;
+use PKP\plugins\Hook;
 use PKP\plugins\ImportExportPlugin;
+use PKP\security\Role;
 use PKP\submission\PKPSubmission;
 
 class TRDizinExportPlugin extends ImportExportPlugin {
@@ -58,8 +60,50 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 */
 	function register($category, $path, $mainContextId = null) {
 		$success = parent::register($category, $path, $mainContextId);
+		$this->_registerEnglishFallback();
 		$this->addLocaleData();
 		return $success;
+	}
+
+	/** This plugin's locale keys start with this */
+	const LOCALE_PREFIX = 'plugins.importexport.trdizin.';
+
+	/** Registered the English fallback in this request already */
+	private static $_englishFallbackRegistered = false;
+
+	/**
+	 * English fallback for this plugin's own texts (OJS 3.5 shows ##key##
+	 * for a missing key). Only keys with this plugin's prefix are touched.
+	 */
+	private function _registerEnglishFallback(): void {
+		if (self::$_englishFallbackRegistered) return;
+		self::$_englishFallbackRegistered = true;
+		Hook::add('Locale::translate', function (string $hookName, array $args): bool {
+			$value = &$args[0];
+			$key = (string) $args[1];
+			$locale = (string) $args[4];
+			if ($locale === 'en' || strpos($key, self::LOCALE_PREFIX) !== 0) return Hook::CONTINUE;
+			$english = $args[3] === null
+				? Locale::get($key, (array) $args[2], 'en')
+				: Locale::choice($key, (int) $args[3], (array) $args[2], 'en');
+			if (strpos($english, '##') === 0) return Hook::CONTINUE; // not in English either
+			$value = $english;
+			return Hook::ABORT;
+		});
+	}
+
+	/**
+	 * Second check besides the Tools page policy: only a journal manager of
+	 * this journal or a site administrator may use the plugin's pages.
+	 * @param $request \PKP\core\PKPRequest
+	 * @return bool
+	 */
+	function _userMayExport($request) {
+		$context = $request->getContext();
+		$user = $request->getUser();
+		if (!$context || !$user) return false;
+		return $user->hasRole(array(Role::ROLE_ID_MANAGER, Role::ROLE_ID_SITE_ADMIN), $context->getId())
+			|| $user->hasRole(array(Role::ROLE_ID_SITE_ADMIN), PKPApplication::SITE_CONTEXT_ID);
 	}
 
 	/**
@@ -77,6 +121,10 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 * @copydoc ImportExportPlugin::display()
 	 */
 	function display($args, $request) {
+		if (!$this->_userMayExport($request)) {
+			header('HTTP/1.1 403 Forbidden');
+			exit;
+		}
 		parent::display($args, $request);
 		$context = $request->getContext();
 		$templateMgr = TemplateManager::getManager($request);
@@ -144,7 +192,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 		}
 
 		$issue = Repo::issue()->get($issueId, $context->getId());
-		if (!$issue) {
+		if (!$issue || !$issue->getPublished()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
@@ -162,6 +210,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			'abstract' => 0,
 			'keywords' => 0,
 			'pages' => 0,
+			'date' => 0,
 			'doi' => 0,
 			'orcid' => 0,
 			'affiliation' => 0,
@@ -179,6 +228,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			'abstract' => __('plugins.importexport.trdizin.preview.warningType.abstract'),
 			'keywords' => __('plugins.importexport.trdizin.preview.warningType.keywords'),
 			'pages' => __('plugins.importexport.trdizin.preview.warningType.pages'),
+			'date' => __('plugins.importexport.trdizin.preview.warningType.date'),
 			'doi' => __('plugins.importexport.trdizin.preview.warningType.doi'),
 			'orcid' => __('plugins.importexport.trdizin.preview.warningType.orcid'),
 			'affiliation' => __('plugins.importexport.trdizin.preview.warningType.affiliation'),
@@ -267,6 +317,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 				'abstract' => 0,
 				'keywords' => 0,
 				'pages' => 0,
+				'date' => 0,
 				'doi' => 0,
 				'orcid' => 0,
 				'affiliation' => 0,
@@ -298,6 +349,15 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 			if (empty($startPage)) {
 				$warnings[] = __('plugins.importexport.trdizin.warning.pagesMissing');
 				$warningCounts['pages']++;
+			}
+
+			// Publication date (required by TRDizin's continuous publication model)
+			$rawDate = $publication->getData('datePublished') ?: $issue->getDatePublished();
+			$dateTs = $rawDate ? strtotime($rawDate) : false;
+			$publishDate = $dateTs ? date('Y-m-d', $dateTs) : '';
+			if (empty($publishDate)) {
+				$warnings[] = __('plugins.importexport.trdizin.warning.dateMissing');
+				$warningCounts['date']++;
 			}
 
 			// DOI
@@ -410,6 +470,7 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 				'languageId' => $languageId,
 				'startPage' => $startPage,
 				'endPage' => $endPage,
+				'publishDate' => $publishDate,
 				'doi' => $doi,
 				'pdfUrl' => $pdfUrl,
 				'articleUrl' => $articleUrl,
@@ -433,13 +494,14 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 */
 	function exportJson($request, $context) {
 		$issueId = (int) $request->getUserVar('issueId');
-		if (!$issueId) {
+		// The download comes only from the preview form (POST + CSRF token)
+		if (!$issueId || !$request->isPost() || !$request->checkCSRF()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
 
 		$issue = Repo::issue()->get($issueId, $context->getId());
-		if (!$issue) {
+		if (!$issue || !$issue->getPublished()) {
 			$request->redirect(null, null, null, array('plugin', $this->getName()));
 			return;
 		}
@@ -505,6 +567,9 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 	 * @copydoc Plugin::manage()
 	 */
 	function manage($args, $request) {
+		if (!$this->_userMayExport($request)) {
+			return new JSONMessage(false);
+		}
 		$user = $request->getUser();
 		$context = $request->getContext();
 		$notificationManager = new NotificationManager();
@@ -910,19 +975,26 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 		}
 
 		$issue = Repo::issue()->get($issueId, $journal->getId());
-		if (!$issue) {
-			echo "Error: Issue not found with ID: {$issueId}\n";
+		if (!$issue || !$issue->getPublished()) {
+			echo "Error: Published issue not found with ID: {$issueId}\n";
 			return;
 		}
 
 		$sectionMapping = json_decode($this->getSetting($journal->getId(), 'sectionMapping') ?: '{}', true);
+		// The journal's default subject areas, as the preview page preselects them
+		$validSubjectIds = array_keys($this->getTRDizinSubjects());
+		$defaultSubjectIds = json_decode($this->getSetting($journal->getId(), 'defaultSubjectIds') ?: '[]', true);
+		$defaultSubjectIds = array_values(array_filter(
+			array_map('intval', is_array($defaultSubjectIds) ? $defaultSubjectIds : array()),
+			function($id) use ($validSubjectIds) { return in_array($id, $validSubjectIds); }
+		));
 		$request = Application::get()->getRequest();
 		$articlesData = $this->getArticlesDataForIssue($request, $journal, $issue, $sectionMapping);
 
 		$jsonOutput = array();
 		foreach ($articlesData as $articleData) {
-			// For CLI, use defaults (no user overrides)
-			$article = $this->buildArticleJson($articleData, array());
+			// For CLI: section mapping and default subjects, no per-article overrides
+			$article = $this->buildArticleJson($articleData, array('subjects' => $defaultSubjectIds));
 			$jsonOutput[] = $article;
 		}
 
@@ -948,6 +1020,9 @@ class TRDizinExportPlugin extends ImportExportPlugin {
 		}
 		if (!empty($articleData['endPage'])) {
 			$article['endPage'] = (int) $articleData['endPage'];
+		}
+		if (!empty($articleData['publishDate'])) {
+			$article['publishDate'] = $articleData['publishDate'] . 'T00:00:00';
 		}
 		if (!empty($articleData['pdfUrl'])) {
 			$article['pdfFile'] = $articleData['pdfUrl'];

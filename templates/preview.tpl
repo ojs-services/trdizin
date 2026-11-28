@@ -102,6 +102,9 @@
 						{if $article.startPage}
 							<span class="trd-pill">{translate key="plugins.importexport.trdizin.preview.pages"}: <b>{$article.startPage|escape}{if $article.endPage}-{$article.endPage|escape}{/if}</b></span>
 						{/if}
+						{if $article.publishDate}
+							<span class="trd-pill">{translate key="plugins.importexport.trdizin.preview.publishDate"}: <b>{$article.publishDate|escape}</b></span>
+						{/if}
 						<span class="trd-pill">{translate key="plugins.importexport.trdizin.preview.language"}: <b>{$languageOptions[$article.languageId]|escape}</b></span>
 					</div>
 

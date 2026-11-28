@@ -8,7 +8,7 @@ TRDizin JSON Dışa Aktarma Eklentisi, Türkiye'nin ulusal atıf dizini [TRDizin
 
 Eklenti, dışa aktarma öncesinde eksiksiz bir önizleme ve doğrulama iş akışı sunar. Dergi yöneticileri, sezgisel bir kart tabanlı arayüzde tüm makale meta verilerini inceleyebilir. Her makale; başlığı, DOI'si, sayfa numaraları, dili, tüm mevcut dillerdeki özetleri, anahtar kelimeleri, yazar bilgileri (ORCID ve kurum bağlantıları dahil), kaynakçaları ve PDF indirme bağlantısı ile birlikte görüntülenir. Önizleme sayfası, eksik veya tamamlanmamış verileri net uyarı mesajlarıyla vurgulayarak editörlerin TRDizin'e göndermeden önce sorunları tespit edip düzeltmesine olanak tanır.
 
-Eklentinin öne çıkan güçlü yanlarından biri esnek yapılandırma sistemidir. Dergi bölümleri, ayarlar panelinden TRDizin yayın türleriyle eşleştirilebilir (örneğin "Makaleler" bölümünü "Araştırma Makalesi" veya "Editoryaller" bölümünü "Editöryal" olarak eşleme). Bu eşlemeler dışa aktarma sırasında otomatik olarak uygulanır, ancak önizleme sayfasında makale bazında değiştirilebilir. Benzer şekilde, varsayılan konu alanları tüm dergi için yapılandırılabilir ve TRDizin tarafından tanınan 207 konu sınıflandırmasını içeren kapsamlı listeden her makale için ayrı ayrı ayarlanabilir.
+Eklentinin öne çıkan güçlü yanlarından biri esnek yapılandırma sistemidir. Dergi bölümleri, ayarlar panelinden TRDizin yayın türleriyle eşleştirilebilir (örneğin "Makaleler" bölümünü "Araştırma Makalesi" veya "Editoryaller" bölümünü "Editöryal" olarak eşleme). Bu eşlemeler dışa aktarma sırasında otomatik olarak uygulanır, ancak önizleme sayfasında makale bazında değiştirilebilir. Benzer şekilde, varsayılan konu alanları tüm dergi için yapılandırılabilir ve TRDizin tarafından tanınan 197 konu sınıflandırmasını içeren kapsamlı listeden her makale için ayrı ayrı ayarlanabilir.
 
 Dışa aktarılan JSON, TRDizin'in gerektirdiği tüm alanları içerir: çok dilli başlıklar, özetler ve anahtar kelimeler içeren `publicationAbstractContents`, ORCID ve kurum verileri içeren `publicationAuthorRelations`, `publicationReferences`, `publicationSubjects`, `publicationLanguage`, `publicationNumber` (DOI), sayfa numaraları ve PDF dosya URL'si. Eklenti, TRDizin tarafından tanınan 12 dili ve 15 yayın türünü destekler. İleri düzey kullanıcılar için toplu işlem ve otomatik iş akışlarına yönelik bir komut satırı arayüzü de mevcuttur.
 
@@ -18,8 +18,10 @@ Bu sürümden itibaren eklenti sürüm numarası, hedeflediği OJS sürümünü 
 
 | OJS Sürümü | Eklenti Sürümü | Paket |
 |------------|-----------------|-------|
-| 3.5.x      | 3.5.0.0         | `trdizin-3.5-3.5.0.0.tar.gz` |
-| 3.3.x      | 3.3.0.0         | `trdizin-3.3-3.3.0.0.tar.gz` |
+| 3.5.x      | 3.5.0.2         | `trdizin-ojs3.5-3.5.0.2.tar.gz` |
+| 3.3.x      | 3.3.0.2         | `trdizin-ojs3.3-3.3.0.2.tar.gz` |
+
+OJS 3.4 desteklenmez. Her paket yalnız kendi OJS hattında çalışır: yanlış paket yüklenirse eklenti listesinde "TRDizin JSON Dışa Aktarma: yanlış paket" görünür ve dışa aktarma yapılmaz; silip doğru paketi yükleyin (ayarlar korunur).
 
 Eski sürümler (1.0.0–1.1.1, sadece OJS 3.3) önceki numaralandırma şemasıyla [Releases](../../releases) sayfasında erişilebilir durumda kalır.
 
@@ -30,13 +32,13 @@ Eski sürümler (1.0.0–1.1.1, sadece OJS 3.3) önceki numaralandırma şeması
 - **Etkileşimli önizleme sayfası** — eksiksiz meta veriler gösteren makale kartları
 - **Doğrulama uyarıları** — eksik ORCID, kurum bilgisi, DOI, PDF, kaynakça ve özetler için
 - **Bölüm-yayın türü eşlemesi** — ayarlarda bir kez yapılandırılır, makale bazında değiştirilebilir
-- **207 TRDizin konu alanı** — dergi genelinde varsayılan, makale bazında seçilebilir
+- **197 TRDizin konu alanı** — dergi genelinde varsayılan, makale bazında seçilebilir
 - **Çok dilli destek** — özetler ve anahtar kelimeler için (Türkçe, İngilizce ve 10 ek dil)
 - **15 yayın türü** — TRDizin tarafından tanınan tüm kategorileri kapsar
 - **Otomatik PDF galley URL tespiti** — OJS galley dosyalarından
 - **Kaynakça çıkarımı** — OJS atıf veritabanından; elle girilmiş kalıntı numaralandırma ("1)", "1.", "1-" gibi) ve başlı başına kalan "Kaynakça" satırları otomatik temizlenir
 - **Komut satırı arayüzü (CLI)** — otomatik ve toplu dışa aktarma iş akışları için
-- **İki dilli arayüz** — tam Türkçe ve İngilizce yerelleştirme
+- **İki dilli arayüz** — tam Türkçe ve İngilizce yerelleştirme; başka arayüz dillerinde eklentinin metinleri İngilizce görünür
 - **CSRF koruması, girdi doğrulama ve XSS önleme** yerleşik
 
 ## Kurulum
@@ -89,6 +91,8 @@ php tools/importExport.php TRDizinExportPlugin export cikti.json dergi_yolu sayi
 ```bash
 php tools/importExport.php TRDizinExportPlugin export trdizin_cilt4_sayi3.json dergim 30
 ```
+
+Komut satırı, ayarlardaki bölüm eşlemesini ve varsayılan konu alanlarını kullanır.
 
 ## Ekran Görüntüleri
 

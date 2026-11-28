@@ -8,7 +8,7 @@ TRDizin JSON Export Plugin is a comprehensive export tool developed for academic
 
 The plugin provides a complete preview and validation workflow before export. Journal managers can review all article metadata on an intuitive card-based interface, where each article is displayed with its title, DOI, page numbers, language, abstracts in all available locales, keywords, author details (including ORCID and institutional affiliations), references, and PDF download URL. The preview page highlights missing or incomplete data with clear warning messages, allowing editors to identify and address issues before submitting to TRDizin.
 
-One of the key strengths of the plugin is its flexible configuration system. Journal sections can be mapped to TRDizin publication types (e.g., mapping "Articles" to "Research Article" or "Editorials" to "Editorial") through the settings panel. These mappings are applied automatically during export but can be overridden on a per-article basis in the preview page. Similarly, default subject areas can be configured for the entire journal and adjusted individually for each article from a comprehensive list of 207 TRDizin-recognized subject classifications.
+One of the key strengths of the plugin is its flexible configuration system. Journal sections can be mapped to TRDizin publication types (e.g., mapping "Articles" to "Research Article" or "Editorials" to "Editorial") through the settings panel. These mappings are applied automatically during export but can be overridden on a per-article basis in the preview page. Similarly, default subject areas can be configured for the entire journal and adjusted individually for each article from a comprehensive list of 197 TRDizin-recognized subject classifications.
 
 The exported JSON contains all fields required by TRDizin, including `publicationType`, `publicationAbstractContents` with multi-locale titles, abstracts, and keywords, `publicationAuthorRelations` with ORCID and institutional data, `publicationReferences`, `publicationSubjects`, `publicationLanguage`, `publicationNumber` (DOI), page numbers, and PDF file URL. The plugin supports 12 languages recognized by TRDizin and 15 publication types. For advanced users, a command-line interface is also available for batch processing and automated workflows.
 
@@ -18,8 +18,10 @@ Starting with this release, the plugin's version number tracks the OJS version i
 
 | OJS Version | Plugin Version | Package |
 |-------------|-----------------|---------|
-| 3.5.x       | 3.5.0.0         | `trdizin-3.5-3.5.0.0.tar.gz` |
-| 3.3.x       | 3.3.0.0         | `trdizin-3.3-3.3.0.0.tar.gz` |
+| 3.5.x       | 3.5.0.2         | `trdizin-ojs3.5-3.5.0.2.tar.gz` |
+| 3.3.x       | 3.3.0.2         | `trdizin-ojs3.3-3.3.0.2.tar.gz` |
+
+OJS 3.4 is not supported. Each package runs only on its own OJS line: if the wrong one is uploaded, the plugin list shows "TRDizin JSON Export: wrong package" and nothing is exported; delete it and upload the right package (the settings stay).
 
 Older releases (1.0.0–1.1.1, OJS 3.3 only) remain available in [Releases](../../releases) under the previous numbering scheme.
 
@@ -30,13 +32,13 @@ Older releases (1.0.0–1.1.1, OJS 3.3 only) remain available in [Releases](../.
 - **Interactive preview page** with article cards showing complete metadata
 - **Validation warnings** for missing ORCID, affiliations, DOI, PDF, references, and abstracts
 - **Section-to-publication type mapping** configured once in settings, overridable per article
-- **207 TRDizin subject areas** selectable per article with journal-wide defaults
+- **197 TRDizin subject areas** selectable per article with journal-wide defaults
 - **Multi-language support** for abstracts and keywords (Turkish, English, and 10 more languages)
 - **15 publication types** covering all TRDizin-recognized categories
 - **Automatic PDF galley URL detection** from OJS galley files
 - **Reference extraction** from OJS citation database, with automatic cleanup of leftover manual numbering (e.g. "1)", "1.", "1-") and stray "References" heading lines
 - **Command-line interface (CLI)** for automated and batch export workflows
-- **Bilingual interface** with full Turkish and English localization
+- **Bilingual interface** with full Turkish and English localization; in any other interface language the plugin's texts appear in English
 - **CSRF protection, input validation, and XSS prevention** built in
 
 ## Installation
@@ -89,6 +91,8 @@ php tools/importExport.php TRDizinExportPlugin export output.json journal_path i
 ```bash
 php tools/importExport.php TRDizinExportPlugin export trdizin_vol4_no3.json myjournal 30
 ```
+
+The command line uses the section mapping and the default subject areas from the settings.
 
 ## Screenshots
 

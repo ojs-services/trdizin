@@ -182,6 +182,15 @@ msgstr "Anahtar kelime eksik"
 msgid "plugins.importexport.trdizin.preview.warningType.pages"
 msgstr "Sayfa numarası eksik"
 
+msgid "plugins.importexport.trdizin.preview.publishDate"
+msgstr "Yayın tarihi"
+
+msgid "plugins.importexport.trdizin.warning.dateMissing"
+msgstr "Yayın tarihi eksik. OJS panelinden güncelleyebilirsiniz."
+
+msgid "plugins.importexport.trdizin.preview.warningType.date"
+msgstr "Yayın tarihi eksik"
+
 msgid "plugins.importexport.trdizin.preview.warningType.doi"
 msgstr "DOI eksik"
 

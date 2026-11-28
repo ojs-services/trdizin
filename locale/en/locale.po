@@ -182,6 +182,15 @@ msgstr "Missing keywords"
 msgid "plugins.importexport.trdizin.preview.warningType.pages"
 msgstr "Missing page numbers"
 
+msgid "plugins.importexport.trdizin.preview.publishDate"
+msgstr "Published"
+
+msgid "plugins.importexport.trdizin.warning.dateMissing"
+msgstr "Publication date is missing. Please update from the OJS dashboard."
+
+msgid "plugins.importexport.trdizin.preview.warningType.date"
+msgstr "Missing publication date"
+
 msgid "plugins.importexport.trdizin.preview.warningType.doi"
 msgstr "Missing DOI"
 
